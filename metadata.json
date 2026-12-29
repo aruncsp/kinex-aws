@@ -1,0 +1,6 @@
+{
+  "name": "Kinex",
+  "description": "PRD analysis workspace that extracts hierarchical EPIC, Capability, Feature, and Story trees from documents and architecture diagrams with editable remapping, exports, and idempotent issue tracker sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

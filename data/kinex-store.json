@@ -1,0 +1,178 @@
+{
+  "config": {
+    "app": {
+      "name": "Kinex",
+      "deploymentMode": "enterprise",
+      "maxUploadSizeMb": 10,
+      "allowedExtensions": [
+        ".doc",
+        ".docx",
+        ".pdf",
+        ".txt",
+        ".png",
+        ".jpg",
+        ".jpeg"
+      ],
+      "session": {
+        "store": "redis",
+        "ttlSeconds": 3600,
+        "keyPrefix": "kinex:sess:"
+      }
+    },
+    "auth": {
+      "enterprise": {
+        "provider": "sso_oidc",
+        "label": "Enterprise SSO (OIDC / SAML 2.0)",
+        "creditManagement": "organization",
+        "storeCreditBalancesInDb": false
+      },
+      "personal": {
+        "provider": "oauth2",
+        "label": "Personal OAuth 2.0",
+        "creditManagement": "provider_subscription",
+        "storeCreditBalancesInDb": false
+      },
+      "rbac": {
+        "admin": {
+          "canAnalyze": true,
+          "canEditTree": true,
+          "canDeleteItems": true,
+          "canExport": true,
+          "canSubmitToTracker": true,
+          "canManageConfig": true,
+          "canManageOrgModels": true
+        },
+        "manager": {
+          "canAnalyze": true,
+          "canEditTree": true,
+          "canDeleteItems": true,
+          "canExport": true,
+          "canSubmitToTracker": true,
+          "canManageConfig": false,
+          "canManageOrgModels": false
+        },
+        "user": {
+          "canAnalyze": true,
+          "canEditTree": true,
+          "canDeleteItems": false,
+          "canExport": true,
+          "canSubmitToTracker": false,
+          "canManageConfig": false,
+          "canManageOrgModels": false
+        }
+      }
+    },
+    "issueTracker": {
+      "activeTool": "jira",
+      "tools": {
+        "jira": {
+          "id": "jira",
+          "displayName": "JIRA",
+          "baseUrlEnvVar": "JIRA_BASE_URL",
+          "tokenEnvVar": "JIRA_API_TOKEN",
+          "issueTypeMapping": {
+            "EPIC": "Epic",
+            "Capability": "Capability",
+            "Feature": "Feature",
+            "Story": "Story"
+          }
+        },
+        "youtrack": {
+          "id": "youtrack",
+          "displayName": "YouTrack",
+          "baseUrlEnvVar": "YOUTRACK_BASE_URL",
+          "tokenEnvVar": "YOUTRACK_TOKEN",
+          "issueTypeMapping": {
+            "EPIC": "Epic",
+            "Capability": "Capability",
+            "Feature": "Feature",
+            "Story": "User Story"
+          }
+        },
+        "linear": {
+          "id": "linear",
+          "displayName": "Linear",
+          "baseUrlEnvVar": "LINEAR_BASE_URL",
+          "tokenEnvVar": "LINEAR_API_KEY",
+          "issueTypeMapping": {
+            "EPIC": "Project",
+            "Capability": "Milestone",
+            "Feature": "Issue",
+            "Story": "Sub-issue"
+          }
+        },
+        "azure_devops": {
+          "id": "azure_devops",
+          "displayName": "Azure DevOps",
+          "baseUrlEnvVar": "ADO_ORG_URL",
+          "tokenEnvVar": "ADO_PAT",
+          "issueTypeMapping": {
+            "EPIC": "Epic",
+            "Capability": "Feature",
+            "Feature": "Feature",
+            "Story": "Product Backlog Item"
+          }
+        }
+      }
+    },
+    "ai": {
+      "defaultModelId": "gemini-helium",
+      "orgAllowedModels": [
+        {
+          "id": "gemini-helium",
+          "provider": "gemini",
+          "label": "Gemini Helium",
+          "description": "Multimodal analysis for complex PRDs & diagrams",
+          "supportsVision": true,
+          "supportsPdf": true,
+          "secretRefEnv": "GEMINI_API_KEY",
+          "runtimeAvailable": true,
+          "enabled": true
+        },
+        {
+          "id": "gemini-3.5-flash-lite",
+          "provider": "gemini",
+          "label": "Gemini 3.5 Flash-Lite",
+          "description": "Lightweight multimodal PRD decomposition",
+          "supportsVision": true,
+          "supportsPdf": true,
+          "secretRefEnv": "GEMINI_API_KEY",
+          "runtimeAvailable": true,
+          "enabled": true
+        },
+        {
+          "id": "gpt-4o",
+          "provider": "openai",
+          "label": "GPT-4o",
+          "description": "OpenAI multimodal model",
+          "supportsVision": true,
+          "supportsPdf": false,
+          "secretRefEnv": "OPENAI_API_KEY",
+          "runtimeAvailable": false,
+          "enabled": true
+        },
+        {
+          "id": "claude-3-7-sonnet",
+          "provider": "anthropic",
+          "label": "Claude 3.7 Sonnet",
+          "description": "Anthropic reasoning & document analysis",
+          "supportsVision": true,
+          "supportsPdf": true,
+          "secretRefEnv": "ANTHROPIC_API_KEY",
+          "runtimeAvailable": false,
+          "enabled": true
+        }
+      ],
+      "personalProfile": {
+        "provider": "gemini",
+        "modelId": "gemini-helium",
+        "secretRefName": "GEMINI_API_KEY",
+        "secretStore": "AWS Secrets Manager / Server Environment"
+      }
+    }
+  },
+  "documents": [],
+  "syncMappings": [],
+  "syncLogs": [],
+  "credentials": {}
+}

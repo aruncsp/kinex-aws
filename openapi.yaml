@@ -1,0 +1,232 @@
+openapi: 3.0.3
+info:
+  title: Kinex PRD Analysis & Issue Hierarchy API
+  version: 1.0.0
+  description: |
+    REST API for parsing Project Requirement Documents (DOC, DOCX, PDF, TXT, MD, PNG, JPG — up to 10 files, 10 MB each),
+    analyzing text and architecture diagrams into hierarchical EPIC -> Capability -> Feature -> Story trees,
+    managing Redis-backed SSO/OAuth sessions with RBAC, and executing idempotent syncs to JIRA, YouTrack,
+    Linear, or Azure DevOps.
+
+    Note: AI credit balances and subscription payments are managed externally by the organization or
+    AI model provider and are never stored in the application database.
+servers:
+  - url: /api
+    description: Kinex API Server
+security:
+  - BearerSession: []
+tags:
+  - name: Session
+    description: Enterprise SSO / Personal OAuth session lifecycle backed by Redis
+  - name: Config
+    description: Issue tracker, AI model catalog, and deployment configuration
+  - name: Documents
+    description: PRD upload, parsing, multimodal AI analysis, and tree CRUD
+  - name: IssueSync
+    description: Idempotent issue tracker submission and sync ledger
+paths:
+  /health:
+    get:
+      summary: Service health and runtime integration readiness
+      security: []
+      responses:
+        "200":
+          description: Service status object
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  sessionBackend: { type: string, enum: [redis, memory-ttl] }
+                  aiConfigured: { type: boolean }
+                  liveJiraConfigured: { type: boolean }
+  /session:
+    post:
+      tags: [Session]
+      summary: Create an Enterprise SSO or Personal OAuth session in Redis
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [admin, manager, user] }
+                deploymentMode: { type: string, enum: [enterprise, personal] }
+      responses:
+        "201":
+          description: Session created with opaque Bearer token and RBAC permissions
+    get:
+      tags: [Session]
+      summary: Fetch the active session from Redis
+      responses:
+        "200":
+          description: Active session payload
+        "401":
+          description: Missing or expired session token
+    patch:
+      tags: [Session]
+      summary: Update session role or deployment mode context
+      responses:
+        "200":
+          description: Updated session payload
+    delete:
+      tags: [Session]
+      summary: Invalidate the active session in Redis
+      responses:
+        "204":
+          description: Session deleted
+  /config:
+    get:
+      tags: [Config]
+      summary: Retrieve non-secret app configuration and server environment readiness
+      security: []
+      responses:
+        "200":
+          description: Configuration object and boolean env presence map
+    put:
+      tags: [Config]
+      summary: Update issue tracker selection, org AI model catalog, or personal secret reference (Admin only)
+      responses:
+        "200":
+          description: Saved configuration
+        "403":
+          description: Forbidden for non-Admin roles or when AI credits are exhausted
+  /documents/parse:
+    post:
+      tags: [Documents]
+      summary: Parse uploaded DOC, DOCX, PDF, TXT, MD, PNG, or JPG files (up to 10 files, 10 MB each)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "200":
+          description: Extracted editable text and multimodal attachment metadata
+        "400":
+          description: Unsupported file type or exceeds 10 MB ceiling
+        "403":
+          description: AI credits exhausted (read-only lock active)
+  /documents/analyze:
+    post:
+      tags: [Documents]
+      summary: Run multimodal AI analysis on edited PRD text and attached diagrams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, modelId]
+              properties:
+                documentId: { type: string }
+                title: { type: string }
+                projectKey: { type: string, example: PLAT }
+                text: { type: string }
+                modelId: { type: string, example: gemini-helium }
+                attachments:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "200":
+          description: Generated EPIC -> Capability -> Feature -> Story hierarchy and diagram findings
+        "400":
+          description: Validation error or unsupported model
+        "403":
+          description: Insufficient role or AI credits exhausted
+        "502":
+          description: Upstream AI provider failure
+  /documents:
+    get:
+      tags: [Documents]
+      summary: List previously saved/analyzed PRD documents (always accessible in read-only mode)
+      responses:
+        "200":
+          description: Array of document summaries and hierarchies
+  /documents/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Documents]
+      summary: Retrieve a single PRD document and its hierarchy tree
+      responses:
+        "200":
+          description: Document record
+        "404":
+          description: Not found
+    put:
+      tags: [Documents]
+      summary: Persist edited PRD text, hierarchy items, and remapped parents
+      responses:
+        "200":
+          description: Updated document record
+        "403":
+          description: Forbidden or AI credits exhausted
+    delete:
+      tags: [Documents]
+      summary: Delete a saved PRD document and its tracker mappings (Admin/Manager only)
+      responses:
+        "204":
+          description: Deleted
+  /documents/{id}/submit:
+    post:
+      tags: [IssueSync]
+      summary: Idempotently create or update items in JIRA, YouTrack, Linear, or Azure DevOps
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [projectKey]
+              properties:
+                projectKey:
+                  type: string
+                  pattern: "^[A-Z][A-Z0-9_]{1,14}$"
+                  example: PLAT
+                tool:
+                  type: string
+                  enum: [jira, youtrack, linear, azure_devops]
+                selectedItemIds:
+                  type: array
+                  items: { type: string }
+                  description: Optional subset of work item IDs to sync (syncs all items when omitted)
+      responses:
+        "200":
+          description: Sync result with Created, Updated, and Unchanged counts (zero duplicates)
+        "400":
+          description: Invalid Project Key
+        "403":
+          description: Requires Admin or Manager role; blocked when AI credits exhausted
+  /sync-logs:
+    get:
+      tags: [IssueSync]
+      summary: Retrieve idempotent issue tracker synchronization ledger
+      responses:
+        "200":
+          description: List of sync executions
+components:
+  securitySchemes:
+    BearerSession:
+      type: http
+      scheme: bearer
+      description: Opaque session token stored in Redis (key prefix kinex:sess:)

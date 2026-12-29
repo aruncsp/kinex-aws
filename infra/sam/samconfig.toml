@@ -1,0 +1,27 @@
+version = 0.1
+
+[preview.deploy.parameters]
+stack_name = "kinex"
+resolve_s3 = true
+s3_prefix = "kinex"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "CorsAllowedOrigins=\"https://preview-z7o3--kinex.amplify.app\" DemoMode=\"true\" JiraBaseUrl=\"https://aruncsp.atlassian.net\" JiraUserEmail=\"arun.csp@gmail.com\""
+image_repositories = []
+
+[preview.global.parameters]
+region = "us-east-1"
+
+[default.deploy.parameters]
+stack_name = "kinex"
+resolve_s3 = true
+s3_prefix = "kinex"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "CorsAllowedOrigins=\"https://preview-z7o3--kinex.amplify.app\" DemoMode=\"true\""
+image_repositories = []
+
+[default.global.parameters]
+region = "us-east-1"

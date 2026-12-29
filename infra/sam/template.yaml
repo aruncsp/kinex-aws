@@ -1,0 +1,100 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Single AWS Lambda (Function URL) wrapping the Kinex Express API — single source of truth for all backend config
+
+Parameters:
+  CorsAllowedOrigins:
+    Type: String
+    Description: Comma-separated frontend origins allowed to call /api/* (e.g. https://preview-z7o3--kinex.amplify.app)
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    Description: Server-side API key for the AI model provider
+  DemoMode:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: true enables interactive demo credits and sandbox JIRA fallback; false requires live credentials
+  # SessionSecret:
+  #   Type: String
+  #   Default: ''
+  #   NoEcho: true
+  #   Description: Optional HMAC secret for signing stateless session tokens across Lambda containers (defaults to GEMINI_API_KEY)
+  JiraBaseUrl:
+    Type: String
+    Default: ''
+    Description: Optional HTTPS JIRA Cloud base URL (e.g. https://your-org.atlassian.net)
+  JiraUserEmail:
+    Type: String
+    Default: ''
+    Description: Optional JIRA Cloud account email
+  JiraApiToken:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional JIRA Cloud API token
+  # AiCreditsBalanceUrl:
+  #   Type: String
+  #   Default: ''
+  #   Description: Optional HTTPS endpoint returning live AI credit balance (used when DemoMode=false)
+  # AiCreditsBalanceToken:
+  #   Type: String
+  #   Default: ''
+  #   NoEcho: true
+  #   Description: Optional Bearer token for AiCreditsBalanceUrl
+  # RedisUrl:
+  #   Type: String
+  #   Default: ''
+  #   NoEcho: true
+  #   Description: Optional Redis URL for shared sessions (leave blank to use signed stateless tokens)
+
+Resources:
+  KinexApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: kinex-api
+      CodeUri: ../../dist-lambda/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      MemorySize: 1024
+      Timeout: 120
+      # CORS is intentionally omitted here so Express in server.ts is the single owner
+      # of Access-Control-Allow-Origin headers (prevents duplicate header errors).
+      FunctionUrlConfig:
+        AuthType: NONE
+      Environment:
+        Variables:
+          NODE_ENV: production
+          CORS_ALLOWED_ORIGINS: !Ref CorsAllowedOrigins
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          DEMO_MODE: !Ref DemoMode
+          # SESSION_SECRET: !Ref SessionSecret
+          JIRA_BASE_URL: !Ref JiraBaseUrl
+          JIRA_USER_EMAIL: !Ref JiraUserEmail
+          JIRA_API_TOKEN: !Ref JiraApiToken
+          # AI_CREDITS_BALANCE_URL: !Ref AiCreditsBalanceUrl
+          # AI_CREDITS_BALANCE_TOKEN: !Ref AiCreditsBalanceToken
+          # REDIS_URL: !Ref RedisUrl
+
+  # Explicit resource-based policies required for Lambda Function URLs with AuthType: NONE
+  # (AWS requires both lambda:InvokeFunctionUrl and lambda:InvokeFunction).
+  KinexApiFunctionUrlAuthPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref KinexApiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  KinexApiFunctionUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref KinexApiFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  ApiUrl:
+    Description: Set this as VITE_API_BASE_URL in Amplify (remove trailing slash if present)
+    Value: !GetAtt KinexApiFunctionUrl.FunctionUrl
